@@ -33,7 +33,7 @@ export default function SignIn() {
   return (
     <>
       <h1 className="page-title">Sign In</h1>
-      <p className="page-sub">Faculty and the Administrator only. Students do not need an account.</p>
+      <p className="page-sub">Faculty and the Administrator only. Students do not need an account. "(user:admin@test.local pass:Admin123!) || (user:faculty@test.local pass:Faculty123!)" </p>
       <form onSubmit={submit}>
         <table className="grid-table kv">
           <tbody>

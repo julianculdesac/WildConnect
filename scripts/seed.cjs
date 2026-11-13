@@ -33,10 +33,11 @@ async function put(path, obj) {
     ['IT-2026-00003', 'Keys', 'GLE Building', 'Room 312', '2026-11-08'],
     ['IT-2026-00004', 'Clothing', 'Library', 'Lobby', '2026-11-09'],
     ['IT-2026-00005', 'Books or Stationery', 'Library', 'Lobby', '2026-11-10'],
+    ['IT-2026-00006', 'ID or Card', 'GLE Building', 'Room 312', '2026-11-11'],
   ];
   for (const [itemId, category, building, room, dateFound] of items) {
     await put(`publicItems/${itemId}`, { itemId, category, building, room, dateFound, status: 'Available' });
-    await put(`items/${itemId}`, { itemId, category, building, room, dateFound, status: 'Available', description: `Test ${category}`, postedBy: facId });
+    await put(`items/${itemId}`, { itemId, category, building, room, dateFound, status: 'Available', description: `Test ${category}`, claimLocation: 'Campus Security Office', postedBy: facId });
   }
   console.log('Seeded. Admin: admin@test.local / Admin123!   Faculty: faculty@test.local / Faculty123!');
 })().catch((e) => { console.error(e); process.exit(1); });

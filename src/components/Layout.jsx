@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 const NAV = {
   guest: [['/', 'Front Page'], ['/search', 'Search Found Items'], ['/status', 'Check Claim Status'], ['/signin', 'Sign In']],
   Faculty: [['/register', 'Register Found Item'], ['/my-items', 'My Items']],
-  Administrator: [['/claims', 'Claim Queue'], ['/items', 'Item Management'], ['/faculty', 'Faculty Accounts'], ['/log', 'Audit Log'], ['/reports', 'Reports']],
+  Administrator: [['/claims', 'Claim Queue'], ['/register', 'Register Found Item'], ['/items', 'Item Management'], ['/faculty', 'Faculty Accounts'], ['/log', 'Audit Log'], ['/reports', 'Reports']],
 };
 
 const base = 'block px-4 py-3 border-l-4 text-sm text-left w-full';
