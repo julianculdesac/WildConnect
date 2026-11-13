@@ -1,0 +1,61 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function hasRole(r) {
+      return signedIn()
+        && exists(/databases/$(db)/documents/users/$(request.auth.uid))
+        && get(/databases/$(db)/documents/users/$(request.auth.uid)).data.role == r
+        && get(/databases/$(db)/documents/users/$(request.auth.uid)).data.isActive == true;
+    }
+    function isAdmin() { return hasRole('Administrator'); }
+    function isFaculty() { return hasRole('Faculty'); }
+
+    // Only Faculty accounts can be created or changed; the one Administrator is seeded by hand (FR-35).
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if isAdmin() && request.resource.data.role == 'Faculty';
+      allow update: if isAdmin() && resource.data.role == 'Faculty' && request.resource.data.role == 'Faculty';
+      allow delete: if false;
+    }
+
+    // Summary data only: safe for guests to read (SR-06, FR-12, FR-14).
+    match /publicItems/{id} {
+      allow read: if true;
+      allow create, update: if (isFaculty() || isAdmin())
+        && request.resource.data.keys().hasOnly(['itemId','category','building','room','dateFound','status']);
+      allow delete: if isAdmin();
+    }
+
+    // Full item records: poster and Administrator only.
+    match /items/{itemId} {
+      allow read: if isAdmin() || (isFaculty() && resource.data.postedBy == request.auth.uid);
+      allow create: if isFaculty() && request.resource.data.postedBy == request.auth.uid
+        && request.resource.data.status == 'Available';
+      allow update: if isAdmin()
+        || (isFaculty() && resource.data.postedBy == request.auth.uid && resource.data.status == 'Available');
+      allow delete: if false;
+
+      // Guests use anonymous sign-in, so signedIn() is true for them but no role matches.
+      match /claims/{claimId} {
+        allow create: if signedIn()
+          && request.resource.data.status == 'Pending'
+          && request.resource.data.claimantStudentId.matches('^[0-9]{2}-[0-9]{4}-[0-9]{3}$')
+          && get(/databases/$(db)/documents/publicItems/$(itemId)).data.status == 'Available';
+        allow get: if signedIn();   // claim IDs are random; the app also checks the student ID (see README)
+        allow list: if isAdmin();
+        allow update: if isAdmin()
+          || (signedIn() && resource.data.status == 'Pending' && request.resource.data.status == 'Cancelled'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
+        allow delete: if false;
+      }
+    }
+
+    // Audit log: append-only, Administrator reads (FR-33, SEC-04).
+    match /activityLog/{logId} {
+      allow create: if signedIn();
+      allow read: if isAdmin();
+      allow update, delete: if false;
+    }
+  }
+}

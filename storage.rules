@@ -1,0 +1,15 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function validImage() { return request.resource.size < 500 * 1024 && request.resource.contentType.matches('image/(jpeg|png)'); }
+    function role() { return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role; }
+    match /items/{itemId}/{file} {
+      allow write: if request.auth != null && role() == 'Faculty' && validImage();
+      allow read: if request.auth != null && (role() == 'Faculty' || role() == 'Administrator');
+    }
+    match /claims/{claimId}/{file} {
+      allow write: if request.auth != null && validImage();
+      allow read: if request.auth != null && role() == 'Administrator';
+    }
+  }
+}

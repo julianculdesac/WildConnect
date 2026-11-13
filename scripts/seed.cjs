@@ -1,0 +1,42 @@
+// Seeds the LOCAL emulators with test users and items. Run while `npm run emulators` is running.
+const PROJECT = process.env.PROJECT || 'cpe340';
+const AUTH = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1';
+const FS = `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents`;
+const J = { 'Content-Type': 'application/json' };
+
+async function uid(email, password) {
+  let r = await fetch(`${AUTH}/accounts:signUp?key=fake`, { method: 'POST', headers: J, body: JSON.stringify({ email, password, returnSecureToken: true }) });
+  let j = await r.json();
+  if (!j.localId) { // already exists: sign in instead
+    r = await fetch(`${AUTH}/accounts:signInWithPassword?key=fake`, { method: 'POST', headers: J, body: JSON.stringify({ email, password, returnSecureToken: true }) });
+    j = await r.json();
+  }
+  if (!j.localId) throw new Error(JSON.stringify(j));
+  return j.localId;
+}
+const val = (v) => (typeof v === 'boolean' ? { booleanValue: v } : v instanceof Date ? { timestampValue: v.toISOString() } : { stringValue: String(v) });
+async function put(path, obj) {
+  const fields = {};
+  for (const k in obj) fields[k] = val(obj[k]);
+  const r = await fetch(`${FS}/${path}`, { method: 'PATCH', headers: { ...J, Authorization: 'Bearer owner' }, body: JSON.stringify({ fields }) });
+  if (!r.ok) throw new Error(`${path}: ${await r.text()}`);
+}
+
+(async () => {
+  const adminId = await uid('admin@test.local', 'Admin123!');
+  const facId = await uid('faculty@test.local', 'Faculty123!');
+  await put(`users/${adminId}`, { fullName: 'Test Administrator', email: 'admin@test.local', role: 'Administrator', isActive: true, createdAt: new Date() });
+  await put(`users/${facId}`, { fullName: 'Test Faculty', email: 'faculty@test.local', role: 'Faculty', isActive: true, createdAt: new Date() });
+  const items = [
+    ['IT-2026-00001', 'Bag', 'GLE Building', 'Room 704', '2026-11-05'],
+    ['IT-2026-00002', 'Electronics', 'GLE Building', 'Room 704', '2026-11-07'],
+    ['IT-2026-00003', 'Keys', 'GLE Building', 'Room 312', '2026-11-08'],
+    ['IT-2026-00004', 'Clothing', 'Library', 'Lobby', '2026-11-09'],
+    ['IT-2026-00005', 'Books or Stationery', 'Library', 'Lobby', '2026-11-10'],
+  ];
+  for (const [itemId, category, building, room, dateFound] of items) {
+    await put(`publicItems/${itemId}`, { itemId, category, building, room, dateFound, status: 'Available' });
+    await put(`items/${itemId}`, { itemId, category, building, room, dateFound, status: 'Available', description: `Test ${category}`, postedBy: facId });
+  }
+  console.log('Seeded. Admin: admin@test.local / Admin123!   Faculty: faculty@test.local / Faculty123!');
+})().catch((e) => { console.error(e); process.exit(1); });

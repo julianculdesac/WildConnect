@@ -1,0 +1,23 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body { @apply bg-gray-100 text-gray-900 text-sm; }
+}
+
+@layer components {
+  .page-title { @apply text-xl font-bold mb-1; }
+  .page-sub { @apply text-gray-600 mb-4; }
+  .section-title { @apply text-xs font-bold uppercase tracking-wide text-maroon mt-5 mb-1.5; }
+  .grid-table { @apply w-full border-collapse bg-white border border-gray-400 mb-2 text-sm; }
+  .grid-table th { @apply bg-maroon text-white text-left px-3 py-2 border border-red-900 font-semibold; }
+  .grid-table td { @apply px-3 py-2 border border-gray-300 align-middle; }
+  .grid-table tbody tr:nth-child(even) td { @apply bg-gray-50; }
+  .kv th { @apply bg-gray-100 text-gray-900 w-52 border-gray-300; }
+  .field { @apply w-full min-h-[36px] px-2 py-1.5 border border-gray-500 rounded bg-white; }
+  .btn { @apply inline-flex items-center min-h-[44px] px-4 py-2 mr-2 mt-2 rounded bg-maroon text-white font-semibold hover:bg-red-900 disabled:opacity-50; }
+  .btn-o { @apply bg-white text-maroon border border-maroon hover:bg-gray-50; }
+  .badge { @apply inline-block px-2 py-0.5 border border-gray-500 bg-gray-100 text-xs; }
+  .err { @apply text-red-800; }
+}
