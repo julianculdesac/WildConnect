@@ -12,7 +12,7 @@ export default function App() {
       <HashRouter>
         <Routes>
           <Route element={<Layout />}>
-            {/* Guests: no account needed */}
+            {/* Guests: no accouunt needed */}
             <Route index element={<FrontPage />} />
             <Route path="search" element={<Placeholder sc="SC-05" title="Search Found Items" />} />
             <Route path="claim/:itemId" element={<Placeholder sc="SC-06" title="Claim Request" />} />
