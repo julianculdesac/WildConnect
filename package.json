@@ -12,7 +12,8 @@
     "electron:dev": "concurrently \"vite\" \"wait-on tcp:5173 && electron .\"",
     "test:rules": "firebase emulators:exec --only firestore \"vitest run tests\"",
     "dist": "vite build && electron-builder",
-    "seed": "node scripts/seed.cjs"
+    "seed": "node scripts/seed.cjs",
+    "start": "node scripts/dev-all.cjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.6",

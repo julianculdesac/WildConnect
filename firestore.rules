@@ -27,10 +27,10 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Full item records: poster and Administrator only.
+    // Full item records: poster and Administrator only. Faculty and the Administrator may register items.
     match /items/{itemId} {
       allow read: if isAdmin() || (isFaculty() && resource.data.postedBy == request.auth.uid);
-      allow create: if isFaculty() && request.resource.data.postedBy == request.auth.uid
+      allow create: if (isFaculty() || isAdmin()) && request.resource.data.postedBy == request.auth.uid
         && request.resource.data.status == 'Available';
       allow update: if isAdmin()
         || (isFaculty() && resource.data.postedBy == request.auth.uid && resource.data.status == 'Available');
