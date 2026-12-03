@@ -1,4 +1,4 @@
-// Seeds the LOCAL emulators with test users and items. Run while `npm run emulators` is running.
+// Seeds the LOCAL emulators with test users, items and sample claims. Run while the emulators are running.
 const PROJECT = process.env.PROJECT || 'cpe340';
 const AUTH = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1';
 const FS = `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents`;
@@ -39,5 +39,13 @@ async function put(path, obj) {
     await put(`publicItems/${itemId}`, { itemId, category, building, room, dateFound, status: 'Available' });
     await put(`items/${itemId}`, { itemId, category, building, room, dateFound, status: 'Available', description: `Test ${category}`, claimLocation: 'Campus Security Office', postedBy: facId });
   }
+  // Sample claims so the Check Claim Status panel can be tried straight away.
+  const sid1 = '00-0000-001';
+  const sid2 = '00-0000-002';
+  await put(`claimStatus/CL-2026-00001_${sid1}`, { claimId: 'CL-2026-00001', studentId: sid1, itemId: 'IT-2026-00002', category: 'Electronics', building: 'GLE Building', room: 'Room 704', status: 'Approved', adminRemark: 'Ownership verified.', pickupLocation: 'Campus Security Office', submittedAt: new Date() });
+  await put(`claimStatus/CL-2026-00002_${sid2}`, { claimId: 'CL-2026-00002', studentId: sid2, itemId: 'IT-2026-00001', category: 'Bag', building: 'GLE Building', room: 'Room 704', status: 'Pending', adminRemark: '', pickupLocation: '', submittedAt: new Date() });
+  await put('items/IT-2026-00001/claims/CL-2026-00002', { claimId: 'CL-2026-00002', itemId: 'IT-2026-00001', claimantName: 'Sample Student', claimantStudentId: sid2, claimantEmail: 'sample@test.local', identifyingDetails: 'Black bag with a red zipper', status: 'Pending', submittedAt: new Date() });
+  await put(`claimLocks/IT-2026-00001_${sid2}`, { claimId: 'CL-2026-00002' });
   console.log('Seeded. Admin: admin@test.local / Admin123!   Faculty: faculty@test.local / Faculty123!');
+  console.log('Sample claims: CL-2026-00001 + 00-0000-001 (Approved), CL-2026-00002 + 00-0000-002 (Pending)');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -5,6 +5,7 @@ import Layout from './components/Layout.jsx';
 import FrontPage from './pages/FrontPage.jsx';
 import SignIn from './pages/SignIn.jsx';
 import RegisterItem from './pages/RegisterItem.jsx';
+import ClaimQueue from './pages/ClaimQueue.jsx';
 import Placeholder from './pages/Placeholder.jsx';
 
 export default function App() {
@@ -13,11 +14,8 @@ export default function App() {
       <HashRouter>
         <Routes>
           <Route element={<Layout />}>
-            {/* Guests: no account needed */}
+            {/* Guests: everything (browse, search, claim, check status) is on the Front Page */}
             <Route index element={<FrontPage />} />
-            <Route path="search" element={<Placeholder sc="SC-05" title="Search Found Items" />} />
-            <Route path="claim/:itemId" element={<Placeholder sc="SC-06" title="Claim Request" />} />
-            <Route path="status" element={<Placeholder sc="SC-07" title="Check Claim Status" />} />
             <Route path="signin" element={<SignIn />} />
             {/* Faculty and Administrator: only these roles may register items */}
             <Route element={<RequireRole roles={['Faculty', 'Administrator']} />}>
@@ -29,7 +27,7 @@ export default function App() {
             </Route>
             {/* Administrator only */}
             <Route element={<RequireRole roles={['Administrator']} />}>
-              <Route path="claims" element={<Placeholder sc="SC-08" title="Claim Review Queue" />} />
+              <Route path="claims" element={<ClaimQueue />} />
               <Route path="items" element={<Placeholder sc="SC-09" title="Item Management" />} />
               <Route path="faculty" element={<Placeholder sc="SC-11" title="Faculty Accounts" />} />
               <Route path="log" element={<Placeholder sc="SC-10" title="Audit Log" />} />
