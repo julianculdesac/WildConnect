@@ -1,2 +1,2 @@
-// Home page for each signed-in role.
-export const HOME = { Faculty: '/my-items', Administrator: '/claims' };
+// After signing in, staff return to the Front Page, where their tools appear.
+export const HOME = { Faculty: '/', Administrator: '/' };
