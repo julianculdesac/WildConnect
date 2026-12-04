@@ -25,9 +25,8 @@ export function validateRegistration(v, files) {
   if (!v.dateFound) e.dateFound = 'Enter the date found.';
   else if (v.dateFound > todayStr()) e.dateFound = 'The date cannot be later than today.';
   if (!PICKUP_LOCATIONS.includes(v.claimLocation)) e.claimLocation = 'Choose where the owner will claim the item.';
-  if (files.length < 1) e.photos = 'Attach at least one photo.';
-  else if (files.length > 3) e.photos = 'Attach no more than three photos.';
-  else {
+  if (files.length > 3) e.photos = 'Attach no more than three photos.';
+  else if (files.length > 0) {
     const bad = files.find((f) => !['image/jpeg', 'image/png'].includes(f.type) || f.size > MAX_UPLOAD_BYTES);
     if (bad) e.photos = `${bad.name}: use a JPEG or PNG file up to 10 MB.`;
   }

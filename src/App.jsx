@@ -6,6 +6,9 @@ import FrontPage from './pages/FrontPage.jsx';
 import SignIn from './pages/SignIn.jsx';
 import RegisterItem from './pages/RegisterItem.jsx';
 import ClaimQueue from './pages/ClaimQueue.jsx';
+import ItemsPage from './pages/ItemsPage.jsx';
+import FacultyAccounts from './pages/FacultyAccounts.jsx';
+import AuditLog from './pages/AuditLog.jsx';
 import Placeholder from './pages/Placeholder.jsx';
 
 export default function App() {
@@ -23,15 +26,14 @@ export default function App() {
             </Route>
             {/* Faculty only */}
             <Route element={<RequireRole roles={['Faculty']} />}>
-              <Route path="my-items" element={<Placeholder sc="SC-04" title="My Items" />} />
+              <Route path="my-items" element={<ItemsPage scope="mine" />} />
             </Route>
             {/* Administrator only */}
             <Route element={<RequireRole roles={['Administrator']} />}>
               <Route path="claims" element={<ClaimQueue />} />
-              <Route path="items" element={<Placeholder sc="SC-09" title="Item Management" />} />
-              <Route path="faculty" element={<Placeholder sc="SC-11" title="Faculty Accounts" />} />
-              <Route path="log" element={<Placeholder sc="SC-10" title="Audit Log" />} />
-              <Route path="reports" element={<Placeholder sc="SC-12" title="Reports" />} />
+              <Route path="items" element={<ItemsPage scope="all" />} />
+              <Route path="faculty" element={<FacultyAccounts />} />
+              <Route path="log" element={<AuditLog />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>

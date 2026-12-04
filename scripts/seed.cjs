@@ -43,6 +43,7 @@ async function put(path, obj) {
   const sid1 = '00-0000-001';
   const sid2 = '00-0000-002';
   await put(`claimStatus/CL-2026-00001_${sid1}`, { claimId: 'CL-2026-00001', studentId: sid1, itemId: 'IT-2026-00002', category: 'Electronics', building: 'GLE Building', room: 'Room 704', status: 'Approved', adminRemark: 'Ownership verified.', pickupLocation: 'Campus Security Office', submittedAt: new Date() });
+  await put('items/IT-2026-00002/claims/CL-2026-00001', { claimId: 'CL-2026-00001', itemId: 'IT-2026-00002', claimantName: 'Sample Student', claimantStudentId: sid1, claimantEmail: 'sample1@test.local', identifyingDetails: 'Silver power bank with scratch on corner', status: 'Approved', adminRemark: 'Ownership verified.', decidedBy: adminId, decidedAt: new Date(), submittedAt: new Date() });
   await put(`claimStatus/CL-2026-00002_${sid2}`, { claimId: 'CL-2026-00002', studentId: sid2, itemId: 'IT-2026-00001', category: 'Bag', building: 'GLE Building', room: 'Room 704', status: 'Pending', adminRemark: '', pickupLocation: '', submittedAt: new Date() });
   await put('items/IT-2026-00001/claims/CL-2026-00002', { claimId: 'CL-2026-00002', itemId: 'IT-2026-00001', claimantName: 'Sample Student', claimantStudentId: sid2, claimantEmail: 'sample@test.local', identifyingDetails: 'Black bag with a red zipper', status: 'Pending', submittedAt: new Date() });
   await put(`claimLocks/IT-2026-00001_${sid2}`, { claimId: 'CL-2026-00002' });
