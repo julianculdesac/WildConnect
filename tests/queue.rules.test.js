@@ -1,6 +1,6 @@
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'node:fs';
-import { doc, setDoc, getDocs, updateDoc, deleteDoc, writeBatch, collection, query, where } from 'firebase/firestore';
+import { doc, setDoc, getDocs, updateDoc, deleteDoc, writeBatch, collection, query, where, serverTimestamp } from 'firebase/firestore';
 import { beforeAll, afterAll, beforeEach, test } from 'vitest';
 
 let env;
@@ -38,7 +38,7 @@ test('administrator can approve a claim (claim + status + log)', () => {
   const b = writeBatch(db);
   b.update(doc(db, 'items/IT-1/claims/C1'), { status: 'Approved', decidedBy: 'admin1' });
   b.update(doc(db, `claimStatus/C1_${SID}`), { status: 'Approved', pickupLocation: 'Campus Security Office' });
-  b.set(doc(collection(db, 'activityLog')), { action: 'Decide' });
+  b.set(doc(collection(db, 'activityLog')), { actorId: 'admin1', actorRole: 'Administrator', action: 'Decide', targetType: 'Claim', targetId: 'C1', timestamp: serverTimestamp(), details: 'Approved' });
   return assertSucceeds(b.commit());
 });
 
@@ -66,3 +66,27 @@ test('faculty can withdraw their own item (Closed on both records)', () => {
   return assertSucceeds(b.commit());
 });
 test('guest cannot delete a claim lock they do not own via the admin path', () => assertFails(deleteDoc(doc(env.unauthenticatedContext().firestore(), `claimLocks/IT-1_${SID}`))));
+
+// ---- Fix 4: Faculty cannot put a finished item back on the Front Page --------------------------------
+const setStatus = (status) => env.withSecurityRulesDisabled(async (ctx) => {
+  await updateDoc(doc(ctx.firestore(), 'publicItems/IT-1'), { status });
+  await updateDoc(doc(ctx.firestore(), 'items/IT-1'), { status });
+});
+test('FIX 4: faculty cannot reopen a Released item\'s public summary', async () => {
+  await setStatus('Released');
+  await assertFails(updateDoc(doc(fac(), 'publicItems/IT-1'), { status: 'Available' }));
+});
+test('FIX 4: faculty cannot reopen a Closed item\'s public summary', async () => {
+  await setStatus('Closed');
+  await assertFails(updateDoc(doc(fac(), 'publicItems/IT-1'), { status: 'Available' }));
+});
+test('FIX 4: faculty cannot edit the summary of an item that is no longer Available', async () => {
+  await setStatus('Released');
+  await assertFails(updateDoc(doc(fac(), 'publicItems/IT-1'), { room: 'Room 1' }));
+});
+test('FIX 4: faculty can still edit the summary of their own Available item', () =>
+  assertSucceeds(updateDoc(doc(fac(), 'publicItems/IT-1'), { room: 'Room 705' })));
+test('FIX 4: the Administrator can still reopen an item', async () => {
+  await setStatus('Closed');
+  await assertSucceeds(updateDoc(doc(admin(), 'publicItems/IT-1'), { status: 'Available' }));
+});
