@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { BUILDINGS, CATEGORIES, PICKUP_LOCATIONS } from '../lib/constants.js';
 import { registerItem, todayStr, validateRegistration } from '../lib/items.js';
@@ -9,6 +9,7 @@ const empty = () => ({ category: '', description: '', building: '', room: '', da
 // SC-03: Faculty and the Administrator register a found item (UC-03, FR-05 to FR-07).
 export default function RegisterItem() {
   const { user, profile, role } = useAuth();
+  const navigate = useNavigate();
   const [values, setValues] = useState(empty);
   const [files, setFiles] = useState([]);
   const [errors, setErrors] = useState({});
@@ -21,7 +22,7 @@ export default function RegisterItem() {
     <tr>
       <th scope="row"><label htmlFor={id}>{label}</label></th>
       <td>{input}</td>
-      <td className={errors[id] ? 'err' : 'text-gray-600 text-xs'} id={`${id}-msg`} role={errors[id] ? 'alert' : undefined}>{errors[id] || hint}</td>
+      <td className={errors[id] ? 'err' : 'text-[var(--wc-muted)] text-xs'} id={`${id}-msg`} role={errors[id] ? 'alert' : undefined}>{errors[id] || hint}</td>
     </tr>
   );
 
@@ -93,12 +94,12 @@ export default function RegisterItem() {
               <>
                 <input id="photos" className="field" type="file" multiple accept="image/jpeg,image/png" onChange={(e) => setFiles(Array.from(e.target.files))} aria-describedby="photos-msg" />
                 {files.length > 0 && <ul className="mt-1 text-xs">{files.map((f) => <li key={f.name}>{f.name} ({Math.round(f.size / 1024)} KB)</li>)}</ul>}
-              </>), '1 to 3 files, JPEG or PNG, up to 10 MB each')}
+              </>), 'Optional; up to 3 files, JPEG or PNG, up to 10 MB each')}
           </tbody>
         </table>
         {serverError && <p className="err" role="alert">{serverError}</p>}
         <button type="submit" className="btn" disabled={busy}>{busy ? 'Saving…' : 'Submit'}</button>
-        <button type="button" className="btn btn-o" onClick={again} disabled={busy}>Cancel</button>
+        <button type="button" className="btn btn-o" onClick={() => navigate('/')} disabled={busy}>Cancel</button>
       </form>
     </>
   );

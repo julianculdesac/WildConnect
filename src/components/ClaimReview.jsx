@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import { getDownloadURL, ref } from 'firebase/storage';
 import { db, storage } from '../lib/firebase';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -80,7 +80,27 @@ export default function ClaimReview({ row, mode, onBack, onDone }) {
   if (loadError) return <><button type="button" className="btn btn-o" onClick={onBack}>← Back to queue</button><p className="err mt-3">The claim could not be loaded. Go back and try again.</p></>;
   if (!data) return <p className="page-sub">Loading…</p>;
   const { claim, item, owner, urls } = data;
-  if (!claim || !item) return <><button type="button" className="btn btn-o" onClick={onBack}>← Back to queue</button><p className="err mt-3">This claim or its item record is missing.</p></>;
+  async function clearOrphan() {
+    setBusy(true);
+    setError('');
+    try {
+      await updateDoc(doc(db, 'claimStatus', row.key), { status: 'Cancelled' });
+      onDone(`Claim ${row.claimId} cleared from queue.`);
+    } catch (e) {
+      setError(e.message || 'Could not clear entry.');
+      setBusy(false);
+    }
+  }
+  if (!claim || !item) return (
+    <>
+      <button type="button" className="btn btn-o" onClick={onBack}>← Back to queue</button>
+      <p className="err mt-3">This claim or its item record is missing.</p>
+      {error && <p className="err mt-2" role="alert">{error}</p>}
+      <button type="button" className="btn mt-2" onClick={clearOrphan} disabled={busy}>
+        {busy ? 'Clearing…' : 'Clear from queue'}
+      </button>
+    </>
+  );
   const blocked = mode === 'pending' && item.status !== 'Available';
   const places = item.claimLocation && !PICKUP_LOCATIONS.includes(item.claimLocation) ? [item.claimLocation, ...PICKUP_LOCATIONS] : PICKUP_LOCATIONS;
 
@@ -117,13 +137,13 @@ export default function ClaimReview({ row, mode, onBack, onDone }) {
           <h3 className="section-title">Decision</h3>
           {blocked && <p className="err" role="alert">This item is {item.status}, so this claim can only be rejected.</p>}
           <table className="grid-table kv"><tbody>
-            <tr><th scope="row"><label htmlFor="remark">Remark</label></th><td><textarea id="remark" className="field" rows={2} maxLength={250} value={remark} onChange={(e) => setRemark(e.target.value)} /></td><td className="text-xs text-gray-600">Required to reject</td></tr>
-            <tr><th scope="row"><label htmlFor="loc">Claim location</label></th><td><select id="loc" className="field" value={location} onChange={(e) => setLocation(e.target.value)}><option value="">Select…</option>{places.map((p) => <option key={p}>{p}</option>)}</select></td><td className="text-xs text-gray-600">Shown to the student on approval</td></tr>
+            <tr><th scope="row"><label htmlFor="remark">Remark</label></th><td><textarea id="remark" className="field" rows={2} maxLength={250} value={remark} onChange={(e) => setRemark(e.target.value)} /></td><td className="text-xs text-[var(--wc-muted)]">Required to reject</td></tr>
+            <tr><th scope="row"><label htmlFor="loc">Claim location</label></th><td><select id="loc" className="field" value={location} onChange={(e) => setLocation(e.target.value)}><option value="">Select…</option>{places.map((p) => <option key={p}>{p}</option>)}</select></td><td className="text-xs text-[var(--wc-muted)]">Shown to the student on approval</td></tr>
           </tbody></table>
           {error && <p className="err" role="alert">{error}</p>}
           <button type="button" className="btn" onClick={approve} disabled={busy || blocked}>Approve</button>
           <button type="button" className="btn btn-o" onClick={reject} disabled={busy}>Reject</button>
-          <p className="text-xs text-gray-600 mt-2">Approving rejects every other pending claim on this item.</p>
+          <p className="text-xs text-[var(--wc-muted)] mt-2">Approving rejects every other pending claim on this item.</p>
         </>
       ) : (
         <>
@@ -131,13 +151,13 @@ export default function ClaimReview({ row, mode, onBack, onDone }) {
           <p className="page-sub">Check the claimant&#8217;s ID against the name and student ID number above. If it does not match, do not hand the item over: leave this open.</p>
           <table className="grid-table kv"><tbody>
             <tr><th scope="row">Claim location</th><td>{row.pickupLocation || '—'}</td><td /></tr>
-            <tr><th scope="row"><label htmlFor="hd">Handoff date</label></th><td><input id="hd" type="date" className="field" max={todayStr()} value={hDate} onChange={(e) => setHDate(e.target.value)} /></td><td className="text-xs text-gray-600">Not later than today</td></tr>
-            <tr><th scope="row"><label htmlFor="hn">ID-check note</label></th><td><textarea id="hn" className="field" rows={2} maxLength={250} value={note} onChange={(e) => setNote(e.target.value)} /></td><td className="text-xs text-gray-600">Required, e.g. which ID was shown</td></tr>
+            <tr><th scope="row"><label htmlFor="hd">Handoff date</label></th><td><input id="hd" type="date" className="field" max={todayStr()} value={hDate} onChange={(e) => setHDate(e.target.value)} /></td><td className="text-xs text-[var(--wc-muted)]">Not later than today</td></tr>
+            <tr><th scope="row"><label htmlFor="hn">ID-check note</label></th><td><textarea id="hn" className="field" rows={2} maxLength={250} value={note} onChange={(e) => setNote(e.target.value)} /></td><td className="text-xs text-[var(--wc-muted)]">Required, e.g. which ID was shown</td></tr>
           </tbody></table>
           {error && <p className="err" role="alert">{error}</p>}
           <button type="button" className="btn" onClick={handoff} disabled={busy}>Record handoff</button>
           <button type="button" className="btn btn-o" onClick={resend} disabled={busy}>Send approval email again</button>
-          {mailMsg && <p className="text-xs mt-2" role="status">{mailMsg} {mailHref && <a className="underline text-maroon" href={mailHref}>Email the student manually</a>}</p>}
+          {mailMsg && <p className="text-xs mt-2" role="status">{mailMsg} {mailHref && <a className="underline text-[var(--wc-maroon-text)]" href={mailHref}>Email the student manually</a>}</p>}
         </>
       )}
     </>

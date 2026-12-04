@@ -40,7 +40,7 @@ export default function ClaimQueue() {
     <button
       type="button" role="tab" aria-selected={tab === id}
       onClick={() => setTab(id)}
-      className={`min-h-[44px] px-3 py-2 text-sm border border-b-0 rounded-t ${tab === id ? 'bg-maroon text-white font-semibold border-red-900' : 'bg-white text-gray-900 border-gray-400 hover:bg-gray-50'}`}
+      className={`min-h-[44px] px-3 py-2 text-sm border border-b-0 rounded-t ${tab === id ? 'bg-maroon text-white font-semibold border-red-900' : 'bg-[var(--wc-surface)] text-[var(--wc-ink)] border-[var(--wc-border)] hover:bg-[var(--wc-recessed)]'}`}
     >{label} ({n})</button>
   );
 
@@ -49,8 +49,8 @@ export default function ClaimQueue() {
       <h1 className="page-title">Claim Queue</h1>
       <p className="page-sub">Review each claim beside its item. Oldest first.</p>
       {notice && (
-        <p className="bg-green-50 border border-green-700 rounded px-3 py-2 mb-3" role="status">
-          {notice.text} {notice.mailto && <a className="underline text-maroon font-semibold" href={notice.mailto}>Email the student manually</a>}
+        <p className="bg-[var(--wc-green-bg)] border border-[var(--wc-green-border)] text-[var(--wc-green-ink)] rounded-xl px-4 py-2.5 mb-3" role="status">
+          {notice.text} {notice.mailto && <a className="underline text-[var(--wc-maroon-text)] font-semibold" href={notice.mailto}>Email the student manually</a>}
         </p>
       )}
       {error ? (
