@@ -1,6 +1,6 @@
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'node:fs';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { beforeAll, afterAll, beforeEach, test } from 'vitest';
 
 let env;
@@ -41,7 +41,9 @@ test('student cannot create Faculty account', () => assertFails(setDoc(doc(stude
 test('student can submit claim', () => assertSucceeds(setDoc(doc(student(), 'items/IT-1/claims/C2'), { status: 'Pending', claimantStudentId: '23-2128-950' })));
 test('bad student ID format is rejected', () => assertFails(setDoc(doc(student(), 'items/IT-1/claims/C3'), { status: 'Pending', claimantStudentId: 'abc' })));
 test('student cannot approve claim', () => assertFails(updateDoc(doc(student(), 'items/IT-1/claims/C1'), { status: 'Approved' })));
-test('student can cancel pending claim', () => assertSucceeds(updateDoc(doc(student(), 'items/IT-1/claims/C1'), { status: 'Cancelled' })));
+// Cancelling needs the matching claimStatus cancel in the same batch (see claims.rules.test.js); a bare update is refused.
+test('student cannot cancel a claim record on its own', () => assertFails(updateDoc(doc(student(), 'items/IT-1/claims/C1'), { status: 'Cancelled' })));
+test('student cannot forge an audit log entry', () => assertFails(setDoc(doc(collection(student(), 'activityLog')), { actorId: 'admin1', actorRole: 'Administrator', action: 'Decide', targetType: 'Claim', targetId: 'C1', timestamp: serverTimestamp(), details: '' })));
 test('admin can approve claim', () => assertSucceeds(updateDoc(doc(admin(), 'items/IT-1/claims/C1'), { status: 'Approved' })));
 test('signed-out guest cannot read a claim', () => assertFails(getDoc(doc(guest(), 'items/IT-1/claims/C1'))));
 test('faculty cannot edit another faculty item', async () => {

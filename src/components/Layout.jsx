@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import ClaimLookup from './ClaimLookup.jsx';
+import ModeLoadingOverlay from './ModeLoadingOverlay.jsx';
 
 const useEmulators = import.meta.env.VITE_USE_EMULATORS === 'true';
 
@@ -32,8 +33,9 @@ function initials(name = '') {
 }
 
 export default function Layout() {
-  const { profile, role, signOut } = useAuth();
+  const { profile, role, signOut, switching } = useAuth();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [lookupOpen, setLookupOpen] = useState(false);
   const [sidebarMounted, setSidebarMounted] = useState(false);
@@ -89,6 +91,12 @@ export default function Layout() {
     t.finished.finally(() => {
       document.documentElement.classList.remove('no-theme-transition');
     });
+  }
+
+  // Back to the public Front Page first, so signing out never lands on a staff-only route.
+  function handleSignOut() {
+    navigate('/');
+    signOut();
   }
 
   function openSidebar() {
@@ -178,7 +186,7 @@ export default function Layout() {
             {profile ? (
               <button
                 type="button"
-                onClick={signOut}
+                onClick={handleSignOut}
                 className="inline-flex items-center gap-2 px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#7A1C2A] hover:bg-[#631521] transition-all shadow-sm"
               >
                 <svg className="w-4 h-4 text-[#D99B26]" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -353,6 +361,8 @@ export default function Layout() {
       </button>
 
       {lookupOpen && <ClaimLookup onClose={() => setLookupOpen(false)} />}
+
+      <ModeLoadingOverlay mode={switching} />
     </div>
   );
 }

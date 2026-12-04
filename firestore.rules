@@ -24,10 +24,12 @@ service cloud.firestore {
       allow read: if true;
       allow create: if (isFaculty() || isAdmin())
         && request.resource.data.keys().hasOnly(['itemId','category','building','room','dateFound','status']);
-      // Faculty may only change the summary of their own item and may not release it; releasing is the Administrator's.
+      // Faculty may only change the summary of their own item while it is still Available (so a Released or Closed
+      // item can never be put back on the Front Page), and may not release it; releasing is the Administrator's.
       allow update: if request.resource.data.keys().hasOnly(['itemId','category','building','room','dateFound','status'])
         && (isAdmin()
             || (isFaculty() && get(/databases/$(db)/documents/items/$(id)).data.postedBy == request.auth.uid
+                && resource.data.status == 'Available'
                 && request.resource.data.status in ['Available','Closed']));
       allow delete: if isAdmin();
     }
@@ -50,9 +52,13 @@ service cloud.firestore {
           && request.resource.data.claimantStudentId.matches('^[0-9]{2}-[0-9]{4}-[0-9]{3}$')
           && get(/databases/$(db)/documents/publicItems/$(itemId)).data.status == 'Available';
         allow read: if isAdmin();
+        // A guest may cancel only a Pending claim, and only in the same batch that cancels its claimStatus record.
+        // That record's key is claimId + student ID number, so the caller has to know both (same secret as the lookup).
         allow update: if isAdmin()
           || (signedIn() && resource.data.status == 'Pending' && request.resource.data.status == 'Cancelled'
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+              && get(/databases/$(db)/documents/claimStatus/$(claimId + '_' + resource.data.claimantStudentId)).data.status == 'Pending'
+              && getAfter(/databases/$(db)/documents/claimStatus/$(claimId + '_' + resource.data.claimantStudentId)).data.status == 'Cancelled');
         allow delete: if false;
       }
     }
@@ -68,7 +74,10 @@ service cloud.firestore {
         && request.resource.data.pickupLocation == ''
         && request.resource.data.studentId.matches('^[0-9]{2}-[0-9]{4}-[0-9]{3}$')
         && key == request.resource.data.claimId + '_' + request.resource.data.studentId
-        && get(/databases/$(db)/documents/publicItems/$(request.resource.data.itemId)).data.status == 'Available';
+        && get(/databases/$(db)/documents/publicItems/$(request.resource.data.itemId)).data.status == 'Available'
+        // The duplicate lock must be created in the same batch and point back at this claim (FR-18, BRL-06).
+        && existsAfter(/databases/$(db)/documents/claimLocks/$(request.resource.data.itemId + '_' + request.resource.data.studentId))
+        && getAfter(/databases/$(db)/documents/claimLocks/$(request.resource.data.itemId + '_' + request.resource.data.studentId)).data.claimId == request.resource.data.claimId;
       allow update: if isAdmin()
         || (signedIn() && resource.data.status == 'Pending' && request.resource.data.status == 'Cancelled'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
@@ -76,14 +85,55 @@ service cloud.firestore {
     }
 
     // One pending claim per student ID number per item (FR-18, BRL-06). Creating an existing lock is refused.
+    // Key = itemId + '_' + studentId. A lock can only be created together with the claim it belongs to, and can only
+    // be deleted by the Administrator (reject / handoff) or by the claimant in the batch that cancels that claim.
     match /claimLocks/{key} {
-      allow create, delete: if signedIn();
+      allow create: if signedIn()
+        && key.matches('^IT-[0-9]{4}-[0-9]{5}_[0-9]{2}-[0-9]{4}-[0-9]{3}$')
+        && request.resource.data.keys().hasOnly(['claimId', 'createdAt'])
+        && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(db)/documents/claimStatus/$(request.resource.data.claimId + '_' + key.split('_')[1])).data.itemId == key.split('_')[0]
+        && getAfter(/databases/$(db)/documents/claimStatus/$(request.resource.data.claimId + '_' + key.split('_')[1])).data.status == 'Pending';
+      allow delete: if isAdmin()
+        || (signedIn()
+            && get(/databases/$(db)/documents/claimStatus/$(resource.data.claimId + '_' + key.split('_')[1])).data.status == 'Pending'
+            && getAfter(/databases/$(db)/documents/claimStatus/$(resource.data.claimId + '_' + key.split('_')[1])).data.status == 'Cancelled');
       allow read, update: if false;
     }
 
-    // Audit log: append-only, Administrator reads (FR-33, SEC-04).
+    // Audit log: append-only, Administrator reads (FR-33, SEC-04). Entries cannot be forged:
+    //  - exact field set, server timestamp, no extra fields;
+    //  - staff entries must carry the signer's own uid and real role, and only actions that role may perform;
+    //  - guest entries are 'Student' Claim / Cancel entries that point at a claim that exists after the same batch.
     match /activityLog/{logId} {
-      allow create: if signedIn();
+      function exactLogShape() {
+        return request.resource.data.keys().hasOnly(['actorId','actorRole','action','targetType','targetId','timestamp','details'])
+          && request.resource.data.keys().hasAll(['actorId','actorRole','action','targetType','targetId','timestamp','details'])
+          && request.resource.data.timestamp == request.time
+          && request.resource.data.details is string
+          && request.resource.data.details.size() <= 250;
+      }
+      function staffEntry() {
+        return signedIn()
+          && exactLogShape()
+          && request.resource.data.actorId == request.auth.uid
+          && request.resource.data.actorRole == get(/databases/$(db)/documents/users/$(request.auth.uid)).data.role
+          && ((isAdmin()
+                && request.resource.data.action in ['Register','Edit','Withdraw','Decide','Handoff','CreateFaculty','EnableFaculty','DisableFaculty'])
+              || (isFaculty()
+                && request.resource.data.action in ['Register','Edit','Withdraw']));
+      }
+      function guestEntry() {
+        return signedIn()
+          && exactLogShape()
+          && request.resource.data.actorRole == 'Student'
+          && request.resource.data.action in ['Claim','Cancel']
+          && request.resource.data.targetType == 'Claim'
+          && request.resource.data.details == ''
+          && request.resource.data.actorId.matches('^[0-9]{2}-[0-9]{4}-[0-9]{3}$')
+          && existsAfter(/databases/$(db)/documents/claimStatus/$(request.resource.data.targetId + '_' + request.resource.data.actorId));
+      }
+      allow create: if staffEntry() || guestEntry();
       allow read: if isAdmin();
       allow update, delete: if false;
     }
