@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signInAnonymously, signInWithEmailAndPassword, signOut as fbSignOut } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 
 const Ctx = createContext(null);
@@ -16,6 +16,7 @@ export function AuthProvider({ children }) {
   const [switching, setSwitching] = useState(null); // { to: 'Student' | 'Faculty' | 'Administrator' }
   const [seen, setSeen] = useState({ ready: false, role: null });
   const shownAt = useRef(0);
+  const signingIn = useRef(false);
 
   const role = state.profile?.role ?? null;
 
@@ -30,22 +31,51 @@ export function AuthProvider({ children }) {
   }
 
   useEffect(() => {
-    return onAuthStateChanged(auth, async (user) => {
+    let unsubProfile = null;
+    const clearProfileSub = () => {
+      if (unsubProfile) {
+        unsubProfile();
+        unsubProfile = null;
+      }
+    };
+
+    const unsubAuth = onAuthStateChanged(auth, async (user) => {
+      clearProfileSub();
       if (!user) {
         // Students and visitors are guests: an invisible anonymous session lets them submit claims.
         try { await signInAnonymously(auth); } catch { setState({ user: null, profile: null, loading: false }); }
         return;
       }
-      if (user.isAnonymous) { setState({ user, profile: null, loading: false }); return; }
-      try {
-        const snap = await getDoc(doc(db, 'users', user.uid));
-        const profile = snap.exists() ? snap.data() : null;
-        if (!profile || !profile.isActive) { await fbSignOut(auth); return; }
-        setState({ user, profile, loading: false });
-      } catch {
-        await fbSignOut(auth);
+      if (user.isAnonymous) {
+        setState({ user, profile: null, loading: false });
+        return;
       }
+
+      // Live listener so disabling an active Faculty account ends their session immediately (FR-03).
+      unsubProfile = onSnapshot(
+        doc(db, 'users', user.uid),
+        (snap) => {
+          const profile = snap.exists() ? snap.data() : null;
+          if (!profile || !profile.isActive) {
+            if (!signingIn.current) {
+              fbSignOut(auth).catch(() => {});
+            }
+            return;
+          }
+          setState({ user, profile, loading: false });
+        },
+        () => {
+          if (!signingIn.current) {
+            fbSignOut(auth).catch(() => {});
+          }
+        }
+      );
     });
+
+    return () => {
+      clearProfileSub();
+      unsubAuth();
+    };
   }, []);
 
   // Hide the overlay once the new mode is in place, but not before MODE_MIN_MS, and never later than MODE_MAX_MS.
@@ -85,19 +115,24 @@ export function AuthProvider({ children }) {
   }, [state.profile, signOut]);
 
   async function signIn(email, password) {
-    const cred = await signInWithEmailAndPassword(auth, email, password);
-    const snap = await getDoc(doc(db, 'users', cred.user.uid));
-    const profile = snap.exists() ? snap.data() : null;
-    if (!profile) {
-      await fbSignOut(auth);
-      throw Object.assign(new Error('no profile'), { code: 'auth/invalid-credential' }); // same error as a bad password
+    signingIn.current = true;
+    try {
+      const cred = await signInWithEmailAndPassword(auth, email, password);
+      const snap = await getDoc(doc(db, 'users', cred.user.uid));
+      const profile = snap.exists() ? snap.data() : null;
+      if (!profile) {
+        await fbSignOut(auth);
+        throw Object.assign(new Error('no profile'), { code: 'auth/invalid-credential' }); // same error as a bad password
+      }
+      if (!profile.isActive) {
+        await fbSignOut(auth);
+        throw Object.assign(new Error('disabled'), { code: 'account-disabled' });
+      }
+      setState({ user: cred.user, profile, loading: false });
+      return profile.role;
+    } finally {
+      signingIn.current = false;
     }
-    if (!profile.isActive) {
-      await fbSignOut(auth);
-      throw Object.assign(new Error('disabled'), { code: 'account-disabled' });
-    }
-    setState({ user: cred.user, profile, loading: false });
-    return profile.role;
   }
 
   const value = { ...state, role, switching: switching?.to ?? null, signIn, signOut };

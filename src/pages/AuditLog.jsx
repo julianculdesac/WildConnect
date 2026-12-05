@@ -4,7 +4,19 @@ import { db } from '../lib/firebase';
 import { fmt, millis } from '../lib/format.js';
 
 const ROLES = ['Any', 'Administrator', 'Faculty', 'Student'];
-const ACTIONS = ['Any', 'Register', 'Claim', 'Cancel', 'Decide', 'Handoff', 'Edit', 'Withdraw'];
+const ACTIONS = [
+  'Any',
+  'Register',
+  'Claim',
+  'Cancel',
+  'Decide',
+  'Handoff',
+  'Edit',
+  'Withdraw',
+  'CreateFaculty',
+  'EnableFaculty',
+  'DisableFaculty',
+];
 
 const ROLE_BADGE = {
   Administrator: 'bg-[var(--wc-maroon-tint)] text-[var(--wc-maroon-text)] border-[#7A1C2A]/25',
@@ -16,6 +28,7 @@ const ROLE_BADGE = {
 export default function AuditLog() {
   const [entries, setEntries] = useState(null);
   const [usersMap, setUsersMap] = useState({});
+  const [claimLinks, setClaimLinks] = useState({ claimToItem: {}, itemToClaims: {} });
   const [error, setError] = useState(false);
 
   // Filter inputs
@@ -60,6 +73,25 @@ export default function AuditLog() {
     });
   }, []);
 
+  // Build lookup maps between itemId and claimId so searching an Item ID also returns its claim lifecycle logs (FR-31, FR-32, AC-19).
+  useEffect(() => {
+    return onSnapshot(collection(db, 'claimStatus'), (snap) => {
+      const claimToItem = {};
+      const itemToClaims = {};
+      snap.docs.forEach((d) => {
+        const { claimId, itemId } = d.data();
+        if (claimId && itemId) {
+          const cKey = String(claimId).toUpperCase();
+          const iKey = String(itemId).toUpperCase();
+          claimToItem[cKey] = iKey;
+          if (!itemToClaims[iKey]) itemToClaims[iKey] = new Set();
+          itemToClaims[iKey].add(cKey);
+        }
+      });
+      setClaimLinks({ claimToItem, itemToClaims });
+    });
+  }, []);
+
   function applyFilters(e) {
     e.preventDefault();
     setApplied({ fromDate, toDate, actorRole, actionFilter, recordQuery });
@@ -80,7 +112,12 @@ export default function AuditLog() {
     if (applied.actionFilter !== 'Any' && entry.action !== applied.actionFilter) return false;
     if (applied.recordQuery.trim()) {
       const q = applied.recordQuery.trim().toLowerCase();
-      const hay = `${entry.targetId ?? ''} ${entry.details ?? ''} ${entry.actorId ?? ''}`.toLowerCase();
+      const targetUpper = (entry.targetId ?? '').toUpperCase();
+      const linkedItemId = claimLinks.claimToItem[targetUpper] ?? '';
+      const linkedClaimIds = claimLinks.itemToClaims[targetUpper]
+        ? Array.from(claimLinks.itemToClaims[targetUpper]).join(' ')
+        : '';
+      const hay = `${entry.targetId ?? ''} ${linkedItemId} ${linkedClaimIds} ${entry.details ?? ''} ${entry.actorId ?? ''}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     const ms = millis(entry.timestamp);
@@ -96,9 +133,24 @@ export default function AuditLog() {
   });
 
   const historyTarget = historyItemId.trim().toUpperCase();
+  const resolvedHistoryItem = claimLinks.claimToItem[historyTarget] || historyTarget;
+  const relatedHistoryClaims = claimLinks.itemToClaims[resolvedHistoryItem] ?? new Set();
+
   const historyRows = historyTarget
     ? all
-        .filter((e) => (e.targetId ?? '').toUpperCase().includes(historyTarget) || (e.details ?? '').toUpperCase().includes(historyTarget))
+        .filter((e) => {
+          const targetUpper = (e.targetId ?? '').toUpperCase();
+          const detailsUpper = (e.details ?? '').toUpperCase();
+          const linkedItem = claimLinks.claimToItem[targetUpper] ?? '';
+          if (
+            targetUpper === resolvedHistoryItem ||
+            linkedItem === resolvedHistoryItem ||
+            relatedHistoryClaims.has(targetUpper)
+          ) {
+            return true;
+          }
+          return targetUpper.includes(historyTarget) || detailsUpper.includes(historyTarget);
+        })
         .slice()
         .reverse()
     : [];
@@ -255,6 +307,9 @@ export default function AuditLog() {
               <tbody>
                 {filtered.map((entry) => {
                   const actorLabel = usersMap[entry.actorId] || entry.actorId || '—';
+                  const linkedItemId = entry.targetId
+                    ? claimLinks.claimToItem[entry.targetId.toUpperCase()]
+                    : '';
                   return (
                     <tr key={entry.id}>
                       <td className="whitespace-nowrap text-xs">{fmt(entry.timestamp) || 'Pending…'}</td>
@@ -271,14 +326,26 @@ export default function AuditLog() {
                       <td className="font-semibold">{entry.action}</td>
                       <td>
                         {entry.targetId ? (
-                          <button
-                            type="button"
-                            onClick={() => openHistoryFor(entry.targetId)}
-                            className="font-mono text-xs font-semibold text-[var(--wc-maroon-text)] hover:underline"
-                            title="View history for this record"
-                          >
-                            {entry.targetId}
-                          </button>
+                          <div className="inline-flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openHistoryFor(entry.targetId)}
+                              className="font-mono text-xs font-semibold text-[var(--wc-maroon-text)] hover:underline"
+                              title="View history for this record"
+                            >
+                              {entry.targetId}
+                            </button>
+                            {linkedItemId && (
+                              <button
+                                type="button"
+                                onClick={() => openHistoryFor(linkedItemId)}
+                                className="font-mono text-[11px] px-1.5 py-0.5 rounded-md bg-[var(--wc-recessed)] border border-[var(--wc-border)] text-[var(--wc-muted)] hover:text-[var(--wc-ink)]"
+                                title={`View full history for item ${linkedItemId}`}
+                              >
+                                ({linkedItemId})
+                              </button>
+                            )}
+                          </div>
                         ) : (
                           '—'
                         )}
@@ -339,21 +406,34 @@ export default function AuditLog() {
                 ) : historyRows.length === 0 ? (
                   <p className="text-xs text-[var(--wc-muted)]">No audit entries found for {historyTarget}.</p>
                 ) : (
-                  historyRows.map((h) => (
-                    <div
-                      key={h.id}
-                      className="p-3 rounded-2xl bg-[var(--wc-recessed)] border border-[var(--wc-border)] text-xs space-y-1"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-[var(--wc-ink)]">{h.action}</span>
-                        <span className="text-[var(--wc-muted)]">{fmt(h.timestamp)}</span>
+                  historyRows.map((h) => {
+                    const hLinkedItem = h.targetId
+                      ? claimLinks.claimToItem[h.targetId.toUpperCase()]
+                      : '';
+                    const recordLabel = hLinkedItem ? `${h.targetId} (${hLinkedItem})` : h.targetId;
+                    return (
+                      <div
+                        key={h.id}
+                        className="p-3 rounded-2xl bg-[var(--wc-recessed)] border border-[var(--wc-border)] text-xs space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-[var(--wc-ink)]">{h.action}</span>
+                            {h.targetId && (
+                              <span className="font-mono text-[11px] px-2 py-0.5 rounded-md bg-[var(--wc-surface)] border border-[var(--wc-border)] text-[var(--wc-maroon-text)] font-semibold">
+                                {recordLabel}
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[var(--wc-muted)] shrink-0">{fmt(h.timestamp)}</span>
+                        </div>
+                        <div className="text-[var(--wc-muted)]">
+                          {usersMap[h.actorId] || h.actorId} ({h.actorRole})
+                          {h.details ? ` · ${h.details}` : ''}
+                        </div>
                       </div>
-                      <div className="text-[var(--wc-muted)]">
-                        {usersMap[h.actorId] || h.actorId} ({h.actorRole})
-                        {h.details ? ` · ${h.details}` : ''}
-                      </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
 
