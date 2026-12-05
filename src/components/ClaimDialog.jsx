@@ -152,7 +152,7 @@ export default function ClaimDialog({ item, onClose }) {
               {field(
                 'email',
                 'Contact email',
-                <input id="email" type="email" className="field" placeholder="e.g. alex@campus.edu" value={v.email} onChange={set('email')} />
+                <input id="email" type="email" className="field" placeholder="e.g. name@cit.edu" value={v.email} onChange={set('email')} />
               )}
               {field(
                 'details',
