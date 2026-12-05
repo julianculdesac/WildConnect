@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -48,6 +48,11 @@ export default function Layout() {
     }
   });
 
+  const closeSidebar = useCallback(() => {
+    setSidebarOpen(false);
+    setTimeout(() => setSidebarMounted(false), 300);
+  }, []);
+
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
     try {
@@ -64,7 +69,7 @@ export default function Layout() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [sidebarMounted]);
+  }, [sidebarMounted, closeSidebar]);
 
   function toggleDarkMode(e) {
     const next = !dark;
@@ -104,23 +109,18 @@ export default function Layout() {
     requestAnimationFrame(() => requestAnimationFrame(() => setSidebarOpen(true)));
   }
 
-  function closeSidebar() {
-    setSidebarOpen(false);
-    setTimeout(() => setSidebarMounted(false), 300);
-  }
-
   const navLinks = STAFF_NAV[role] ?? null;
 
   return (
     <div className="min-h-screen flex flex-col relative overflow-x-hidden">
       <img
-        src="/wildcat-logo.png"
+        src="./wildcat-logo.png"
         alt=""
         aria-hidden="true"
         className="pointer-events-none select-none fixed left-0 top-1/2 -translate-y-1/2 -translate-x-1/4 w-[340px] sm:w-[480px] opacity-[0.08] z-0"
       />
       <img
-        src="/wildcat-logo.png"
+        src="./wildcat-logo.png"
         alt=""
         aria-hidden="true"
         className="pointer-events-none select-none fixed right-0 bottom-0 translate-x-1/4 translate-y-1/4 w-[320px] sm:w-[440px] opacity-[0.08] z-0"

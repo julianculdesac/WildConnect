@@ -9,7 +9,7 @@ const useEmulators = e.VITE_USE_EMULATORS === 'true';
 const app = initializeApp({
   apiKey: e.VITE_FIREBASE_API_KEY,
   authDomain: e.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: e.VITE_FIREBASE_PROJECT_ID || 'wildlocate-dev',
+  projectId: e.VITE_FIREBASE_PROJECT_ID || 'cpe340',
   storageBucket: e.VITE_FIREBASE_STORAGE_BUCKET,
   appId: e.VITE_FIREBASE_APP_ID,
 });

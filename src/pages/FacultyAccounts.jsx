@@ -202,7 +202,7 @@ export default function FacultyAccounts() {
               id="fac-email"
               type="email"
               className="field"
-              placeholder="faculty@institution.edu"
+              placeholder="name@cit.edu"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required

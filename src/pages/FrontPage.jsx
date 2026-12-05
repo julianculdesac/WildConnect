@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { CATEGORIES } from '../lib/constants';
 import ClaimDialog from '../components/ClaimDialog.jsx';
 
 const TABS = ['All', ...CATEGORIES];
-const QUICK_SEARCHES = ['GLE 704', 'Library', 'Electronics', '2026-11-10'];
+const QUICK_SEARCHES = ['GLE 704', 'Library', 'Electronics', 'Bag'];
 
 // The one screen: browse notices, search, view anonymized location inventory, and submit a claim.
 export default function FrontPage() {
@@ -17,6 +17,13 @@ export default function FrontPage() {
   const [drawerKey, setDrawerKey] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [claimItem, setClaimItem] = useState(null);
+
+  const closeDrawer = useCallback(() => {
+    setDrawerOpen(false);
+    setTimeout(() => {
+      setDrawerKey(null);
+    }, 300);
+  }, []);
 
   useEffect(() => {
     const q = query(collection(db, 'publicItems'), where('status', '==', 'Available'));
@@ -37,7 +44,7 @@ export default function FrontPage() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [drawerKey]);
+  }, [drawerKey, closeDrawer]);
 
   const all = items ?? [];
   const counts = { All: all.length };
@@ -73,13 +80,6 @@ export default function FrontPage() {
     requestAnimationFrame(() => {
       requestAnimationFrame(() => setDrawerOpen(true));
     });
-  }
-
-  function closeDrawer() {
-    setDrawerOpen(false);
-    setTimeout(() => {
-      setDrawerKey(null);
-    }, 300);
   }
 
   function onKeyDown(e) {

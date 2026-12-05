@@ -60,7 +60,7 @@ export default function SignIn() {
               className="field"
               type="email"
               required
-              placeholder="staff@campus.edu"
+              placeholder="name@cit.edu"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />

@@ -9,7 +9,6 @@ import ClaimQueue from './pages/ClaimQueue.jsx';
 import ItemsPage from './pages/ItemsPage.jsx';
 import FacultyAccounts from './pages/FacultyAccounts.jsx';
 import AuditLog from './pages/AuditLog.jsx';
-import Placeholder from './pages/Placeholder.jsx';
 
 export default function App() {
   return (
